@@ -91,8 +91,12 @@ pub async fn start_server(db: Database, dist_dir: Option<PathBuf>, port: u16) {
 
     if let Some(dir) = dist_dir {
         if dir.exists() {
+            let assets_dir = dir.join("assets");
             let index = dir.join("index.html");
             let serve = ServeDir::new(&dir).not_found_service(ServeFile::new(index));
+            if assets_dir.exists() {
+                app = app.nest_service("/assets", ServeDir::new(assets_dir));
+            }
             app = app.fallback_service(serve);
         }
     }
