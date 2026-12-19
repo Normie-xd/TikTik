@@ -96,7 +96,6 @@ async function applyRemoteLWW<T extends { id: string; updatedAt: number }>(
   if (!items.length) return;
   const table = db[tableName];
   for (const item of items) {
-    // @ts-expect-error Dexie table union typing
     const existing = (await table.get(item.id)) as T | undefined;
     if (!existing || item.updatedAt >= existing.updatedAt) {
       // @ts-expect-error Dexie table union typing
