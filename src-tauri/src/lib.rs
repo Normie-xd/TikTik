@@ -56,15 +56,27 @@ pub fn run() {
                 .map(|p| p.join("dist"))
                 .filter(|p| p.exists())
                 .or_else(|| {
-                    let dev_dist = PathBuf::from("../dist");
-                    if dev_dist.exists() {
-                        Some(dev_dist)
+                    app.path()
+                        .resource_dir()
+                        .ok()
+                        .map(|p| p.join("_up_").join("dist"))
+                        .filter(|p| p.exists())
+                })
+                .or_else(|| {
+                    let manifest_dist = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../dist");
+                    if manifest_dist.exists() {
+                        Some(manifest_dist)
                     } else {
-                        let cur_dist = PathBuf::from("dist");
-                        if cur_dist.exists() {
-                            Some(cur_dist)
+                        let dev_dist = PathBuf::from("../dist");
+                        if dev_dist.exists() {
+                            Some(dev_dist)
                         } else {
-                            None
+                            let cur_dist = PathBuf::from("dist");
+                            if cur_dist.exists() {
+                                Some(cur_dist)
+                            } else {
+                                None
+                            }
                         }
                     }
                 });
