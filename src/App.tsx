@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
+import { Cloud, CloudOff, RefreshCw, Search, Settings } from 'lucide-react';
 import { CalendarView } from './components/CalendarView';
 import { FocusView } from './components/FocusView';
 import { HabitsView } from './components/HabitsView';
@@ -84,7 +85,7 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-full w-full overflow-hidden bg-[var(--tt-bg-main)] text-[var(--tt-text)]">
+    <div className="flex flex-col md:flex-row h-full w-full max-w-full overflow-hidden bg-[var(--tt-bg-main)] text-[var(--tt-text)]">
       <IconRail
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -95,6 +96,42 @@ export default function App() {
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
+
+      {activeTab !== 'tasks' && (
+        <div className="md:hidden flex items-center justify-between px-4 pt-[max(10px,env(safe-area-inset-top))] pb-2.5 border-b border-[var(--tt-border)] bg-[var(--tt-bg-main)] shrink-0">
+          <span className="font-semibold text-[16px] capitalize">
+            {activeTab === 'matrix' ? 'Eisenhower Matrix' : activeTab}
+          </span>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="p-1.5 rounded-lg text-[var(--tt-text-secondary)]"
+              title="Search"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+            <button onClick={() => void syncNow()} className="relative p-1.5 rounded-lg" title="Sync">
+              {syncState.status === 'syncing' ? (
+                <RefreshCw className="w-4 h-4 text-[#4772FA] animate-spin" />
+              ) : syncState.status === 'synced' ? (
+                <Cloud className="w-4 h-4 text-emerald-500" />
+              ) : (
+                <CloudOff className="w-4 h-4 text-amber-500" />
+              )}
+              {syncState.pendingCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-500" />
+              )}
+            </button>
+            <button
+              onClick={() => setSettingsOpen(true)}
+              className="p-1.5 rounded-lg text-[var(--tt-text-secondary)]"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'tasks' && (
         <>
@@ -119,6 +156,10 @@ export default function App() {
             onSelectTask={(t) => setSelectedTaskId(t.id)}
             onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
             onStartFocus={handleStartFocus}
+            syncState={syncState}
+            onSyncNow={() => void syncNow()}
+            onOpenSearch={() => setSearchOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
         </>
       )}

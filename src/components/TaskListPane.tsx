@@ -1,23 +1,27 @@
 import React, { useMemo, useState } from 'react';
 import {
   ArrowUpDown,
+  Calendar,
   ChevronDown,
   ChevronRight,
+  Cloud,
+  CloudOff,
   Columns3,
   Flag,
   List,
   Menu,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
-  Trash2,
+  Settings,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   createTask,
   restoreTask,
-  toggleTaskComplete,
 } from '../hooks/useAppData';
+import type { SyncState } from '../sync/syncEngine';
 import type { Priority, Task, TaskList } from '../types/models';
 import { addDays, toDateKey } from '../utils/dates';
 import { parseQuickAdd } from '../utils/taskParser';
@@ -32,6 +36,10 @@ interface TaskListPaneProps {
   onSelectTask: (task: Task) => void;
   onOpenMobileSidebar: () => void;
   onStartFocus: (task: Task) => void;
+  syncState?: SyncState;
+  onSyncNow?: () => void;
+  onOpenSearch?: () => void;
+  onOpenSettings?: () => void;
 }
 
 type SortBy = 'default' | 'due' | 'priority' | 'title';
@@ -45,6 +53,10 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
   onSelectTask,
   onOpenMobileSidebar,
   onStartFocus,
+  syncState,
+  onSyncNow,
+  onOpenSearch,
+  onOpenSettings,
 }) => {
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState<Priority>(0);
@@ -183,9 +195,9 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
   const isCompletedView = filter.kind === 'smart' && filter.view === 'completed';
 
   return (
-    <div className="flex-1 flex flex-col h-full min-w-0 bg-[var(--tt-bg-main)]">
+    <div className="flex-1 flex flex-col h-full min-w-0 w-full overflow-x-hidden bg-[var(--tt-bg-main)]">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 px-4 md:px-6 py-3.5 border-b border-[var(--tt-border)] safe-top">
+      <header className="flex items-center justify-between gap-2 px-4 md:px-6 pt-[max(12px,env(safe-area-inset-top))] pb-3 border-b border-[var(--tt-border)]">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             onClick={onOpenMobileSidebar}
@@ -247,28 +259,70 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
               </button>
             </div>
           )}
+
+          {/* Mobile Search, Sync & Settings */}
+          <div className="flex md:hidden items-center gap-0.5 ml-0.5">
+            {onOpenSearch && (
+              <button
+                onClick={onOpenSearch}
+                className="p-1.5 rounded-lg text-[var(--tt-text-secondary)] hover:bg-[var(--tt-bg-hover)]"
+                title="Search"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
+            {onSyncNow && syncState && (
+              <button
+                onClick={onSyncNow}
+                className="relative p-1.5 rounded-lg hover:bg-[var(--tt-bg-hover)]"
+                title="Sync Now"
+              >
+                {syncState.status === 'syncing' ? (
+                  <RefreshCw className="w-4 h-4 text-[#4772FA] animate-spin" />
+                ) : syncState.status === 'synced' ? (
+                  <Cloud className="w-4 h-4 text-emerald-500" />
+                ) : (
+                  <CloudOff className="w-4 h-4 text-amber-500" />
+                )}
+                {syncState.pendingCount > 0 && (
+                  <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-amber-500" />
+                )}
+              </button>
+            )}
+            {onOpenSettings && (
+              <button
+                onClick={onOpenSettings}
+                className="p-1.5 rounded-lg text-[var(--tt-text-secondary)] hover:bg-[var(--tt-bg-hover)]"
+                title="Settings"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
       {/* Quick Add Bar */}
       {!isTrash && !isCompletedView && (
         <form onSubmit={handleQuickAdd} className="px-4 md:px-6 pt-3 pb-2">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] focus-within:border-[#4772FA] focus-within:ring-2 focus-within:ring-[#4772FA]/15 transition-all">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] focus-within:border-[#4772FA] focus-within:ring-2 focus-within:ring-[#4772FA]/15 transition-all min-w-0">
             <Plus className="w-4 h-4 text-[#4772FA] shrink-0" />
             <input
               value={quickTitle}
               onChange={(e) => setQuickTitle(e.target.value)}
-              placeholder={`Add task to "${viewTitle}" (try "tomorrow 5pm !high #work")`}
-              className="flex-1 bg-transparent text-[13.5px] focus:outline-none placeholder:text-[var(--tt-text-muted)]"
+              placeholder={`Add task to "${viewTitle}"...`}
+              className="flex-1 min-w-0 bg-transparent text-[14px] focus:outline-none placeholder:text-[var(--tt-text-muted)]"
             />
             <div className="flex items-center gap-1 shrink-0">
-              <input
-                type="date"
-                value={quickDate || ''}
-                onChange={(e) => setQuickDate(e.target.value || null)}
-                className="w-7 sm:w-auto text-[11px] bg-transparent text-[var(--tt-text-secondary)] focus:outline-none cursor-pointer"
-                title="Due Date"
-              />
+              <label className="relative p-1 rounded hover:bg-[var(--tt-bg-hover)] cursor-pointer" title="Due Date">
+                <Calendar className={`w-3.5 h-3.5 ${quickDate ? 'text-[#4772FA]' : 'text-[var(--tt-text-muted)]'}`} />
+                <input
+                  type="date"
+                  value={quickDate || ''}
+                  onChange={(e) => setQuickDate(e.target.value || null)}
+                  className="absolute inset-0 opacity-0 w-full h-full cursor-pointer"
+                />
+              </label>
               <button
                 type="button"
                 onClick={() => {

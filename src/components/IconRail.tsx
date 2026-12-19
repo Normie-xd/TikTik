@@ -27,12 +27,12 @@ interface IconRailProps {
   onOpenSettings: () => void;
 }
 
-const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  { id: 'calendar', label: 'Calendar', icon: Calendar },
-  { id: 'matrix', label: 'Eisenhower Matrix', icon: LayoutGrid },
-  { id: 'focus', label: 'Focus Timer', icon: Timer },
-  { id: 'habits', label: 'Habits', icon: Flame },
+const NAV_ITEMS: { id: ActiveTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: CheckSquare },
+  { id: 'calendar', label: 'Calendar', shortLabel: 'Calendar', icon: Calendar },
+  { id: 'matrix', label: 'Eisenhower Matrix', shortLabel: 'Matrix', icon: LayoutGrid },
+  { id: 'focus', label: 'Focus Timer', shortLabel: 'Focus', icon: Timer },
+  { id: 'habits', label: 'Habits', shortLabel: 'Habits', icon: Flame },
 ];
 
 export const IconRail: React.FC<IconRailProps> = ({
@@ -134,7 +134,7 @@ export const IconRail: React.FC<IconRailProps> = ({
       </aside>
 
       {/* Mobile Bottom Tab Bar (iOS PWA) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-[var(--tt-border)] bg-[var(--tt-bg-sidebar)]/95 backdrop-blur-md safe-bottom h-14 px-2">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 items-center border-t border-[var(--tt-border)] bg-[var(--tt-bg-sidebar)]/95 backdrop-blur-lg pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] px-1 select-none">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -142,12 +142,12 @@ export const IconRail: React.FC<IconRailProps> = ({
             <button
               key={item.id}
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 rounded-lg transition-colors ${
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition-colors ${
                 active ? 'text-[#4772FA]' : 'text-[var(--tt-text-secondary)]'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[10px] font-medium">{item.label.split(' ')[0]}</span>
+              <Icon className="w-[20px] h-[20px]" />
+              <span className="text-[10px] font-medium leading-tight">{item.shortLabel}</span>
             </button>
           );
         })}

@@ -52,12 +52,17 @@ html,
 body,
 #root {
   height: 100%;
+  width: 100%;
+  max-width: 100vw;
   margin: 0;
   padding: 0;
   background-color: var(--tt-bg-main);
   color: var(--tt-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
   overflow: hidden;
+  overscroll-behavior: none;
+  position: fixed;
+  inset: 0;
 }
 
 /* Subtle TickTick-style scrollbars */
