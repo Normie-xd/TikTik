@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --tt-accent: #4772fa;
+  --tt-accent-hover: #365ee6;
+  --tt-accent-soft: rgba(71, 114, 250, 0.12);
+
+  --tt-bg-rail: #f3f4f7;
+  --tt-bg-sidebar: #f7f8fa;
+  --tt-bg-main: #ffffff;
+  --tt-bg-detail: #ffffff;
+  --tt-bg-hover: rgba(0, 0, 0, 0.04);
+  --tt-bg-active: rgba(71, 114, 250, 0.11);
+  --tt-bg-card: #f8f9fb;
+
+  --tt-border: #eceef2;
+  --tt-border-strong: #dfe2e8;
+
+  --tt-text: #191919;
+  --tt-text-secondary: #6e7380;
+  --tt-text-muted: #9ba0ad;
+
+  --tt-prio-high: #e05252;
+  --tt-prio-med: #f5a623;
+  --tt-prio-low: #4772fa;
+  --tt-prio-none: #a1a6b3;
+}
+
+.dark {
+  --tt-bg-rail: #121316;
+  --tt-bg-sidebar: #18191e;
+  --tt-bg-main: #1d1f25;
+  --tt-bg-detail: #1d1f25;
+  --tt-bg-hover: rgba(255, 255, 255, 0.05);
+  --tt-bg-active: rgba(71, 114, 250, 0.18);
+  --tt-bg-card: #24262e;
+
+  --tt-border: #2a2d36;
+  --tt-border-strong: #363a45;
+
+  --tt-text: #eceef2;
+  --tt-text-secondary: #9ba1b0;
+  --tt-text-muted: #676d7d;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--tt-bg-main);
+  color: var(--tt-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+}
+
+/* Subtle TickTick-style scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(150, 155, 170, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 155, 170, 0.48);
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

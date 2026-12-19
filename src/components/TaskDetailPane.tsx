@@ -1,0 +1,318 @@
+import React, { useState } from 'react';
+import {
+  Calendar,
+  Check,
+  Clock,
+  Flag,
+  Folder,
+  Hash,
+  Plus,
+  Repeat,
+  Timer,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+import {
+  addSubtask,
+  softDeleteTask,
+  toggleTaskComplete,
+  updateTask,
+} from '../hooks/useAppData';
+import type { Priority, Tag, Task, TaskList } from '../types/models';
+import { priorityColor } from './TaskRow';
+
+interface TaskDetailPaneProps {
+  task: Task;
+  lists: TaskList[];
+  tags: Tag[];
+  onClose: () => void;
+  onStartFocus: (task: Task) => void;
+}
+
+export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
+  task,
+  lists,
+  tags,
+  onClose,
+  onStartFocus,
+}) => {
+  const [newSubtask, setNewSubtask] = useState('');
+  const [newTag, setNewTag] = useState('');
+
+  const isCompleted = task.status === 1;
+  const doneSubs = task.subtasks.filter((s) => s.completed).length;
+
+  const handleAddSubtask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSubtask.trim()) return;
+    await addSubtask(task, newSubtask);
+    setNewSubtask('');
+  };
+
+  const handleAddTag = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = newTag.trim().replace(/^#/, '');
+    if (!clean || task.tags.includes(clean)) {
+      setNewTag('');
+      return;
+    }
+    await updateTask(task, { tags: [...task.tags, clean] });
+    setNewTag('');
+  };
+
+  return (
+    <motion.aside
+      initial={{ opacity: 0, x: 24 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 24 }}
+      transition={{ duration: 0.18, ease: 'easeOut' }}
+      className="fixed inset-0 z-40 md:static md:z-auto md:w-[370px] shrink-0 flex flex-col h-full bg-[var(--tt-bg-detail)] border-l border-[var(--tt-border)] safe-top safe-bottom"
+    >
+      {/* Top Toolbar */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--tt-border)]">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => void toggleTaskComplete(task)}
+            className="w-5 h-5 rounded-[5px] border-2 flex items-center justify-center cursor-pointer"
+            style={{
+              borderColor: isCompleted ? '#9ba0ad' : priorityColor(task.priority),
+              backgroundColor: isCompleted ? '#9ba0ad' : 'transparent',
+            }}
+          >
+            {isCompleted && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+          </button>
+
+          <select
+            value={task.listId}
+            onChange={(e) => void updateTask(task, { listId: e.target.value })}
+            className="text-xs px-2 py-1 rounded-lg bg-[var(--tt-bg-card)] border border-[var(--tt-border)] focus:outline-none cursor-pointer"
+          >
+            {lists.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => onStartFocus(task)}
+            title="Start Focus on this task"
+            className="p-1.5 rounded-lg hover:bg-[var(--tt-bg-hover)] text-[var(--tt-text-secondary)] hover:text-[#4772FA] cursor-pointer"
+          >
+            <Timer className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => {
+              void softDeleteTask(task);
+              onClose();
+            }}
+            title="Delete task"
+            className="p-1.5 rounded-lg hover:bg-[var(--tt-bg-hover)] text-[var(--tt-text-secondary)] hover:text-red-500 cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+          <button
+            onClick={onClose}
+            title="Close detail"
+            className="p-1.5 rounded-lg hover:bg-[var(--tt-bg-hover)] text-[var(--tt-text-secondary)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-5">
+        {/* Title */}
+        <input
+          value={task.title}
+          onChange={(e) => void updateTask(task, { title: e.target.value })}
+          className={`w-full text-[17px] font-semibold bg-transparent focus:outline-none ${
+            isCompleted ? 'line-through text-[var(--tt-text-muted)]' : ''
+          }`}
+          placeholder="Task title"
+        />
+
+        {/* Properties Grid */}
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <label className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
+            <Calendar className="w-3.5 h-3.5 text-[#4772FA] shrink-0" />
+            <input
+              type="date"
+              value={task.dueDate || ''}
+              onChange={(e) => void updateTask(task, { dueDate: e.target.value || null })}
+              className="w-full bg-transparent focus:outline-none"
+            />
+          </label>
+
+          <label className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
+            <Clock className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <input
+              type="time"
+              value={task.dueTime || ''}
+              onChange={(e) =>
+                void updateTask(task, { dueTime: e.target.value || null, isAllDay: !e.target.value })
+              }
+              className="w-full bg-transparent focus:outline-none"
+            />
+          </label>
+
+          <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
+            <Flag className="w-3.5 h-3.5 shrink-0" style={{ color: priorityColor(task.priority) }} />
+            <select
+              value={task.priority}
+              onChange={(e) => void updateTask(task, { priority: Number(e.target.value) as Priority })}
+              className="w-full bg-transparent focus:outline-none cursor-pointer"
+            >
+              <option value={0}>No Priority</option>
+              <option value={1}>Low Priority</option>
+              <option value={3}>Medium Priority</option>
+              <option value={5}>High Priority</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
+            <Repeat className="w-3.5 h-3.5 text-purple-500 shrink-0" />
+            <select
+              value={task.repeatRule || ''}
+              onChange={(e) => void updateTask(task, { repeatRule: e.target.value || null })}
+              className="w-full bg-transparent focus:outline-none cursor-pointer"
+            >
+              <option value="">No Repeat</option>
+              <option value="daily">Daily</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Notes / Description */}
+        <div>
+          <label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--tt-text-muted)] block mb-1.5">
+            Notes
+          </label>
+          <textarea
+            value={task.notes}
+            onChange={(e) => void updateTask(task, { notes: e.target.value })}
+            rows={5}
+            placeholder="Write markdown notes, links, or details..."
+            className="w-full p-3 rounded-xl text-[13px] leading-relaxed bg-[var(--tt-bg-card)] border border-[var(--tt-border)] focus:outline-none focus:border-[#4772FA] resize-y"
+          />
+        </div>
+
+        {/* Subtasks */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--tt-text-muted)]">
+              Subtasks {task.subtasks.length > 0 && `(${doneSubs}/${task.subtasks.length})`}
+            </span>
+          </div>
+
+          <div className="space-y-1.5 mb-2">
+            {task.subtasks.map((sub) => (
+              <div
+                key={sub.id}
+                className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--tt-bg-card)]"
+              >
+                <button
+                  onClick={() => {
+                    const updated = task.subtasks.map((s) =>
+                      s.id === sub.id ? { ...s, completed: !s.completed } : s
+                    );
+                    void updateTask(task, { subtasks: updated });
+                  }}
+                  className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
+                    sub.completed ? 'bg-[#4772FA] border-[#4772FA]' : 'border-[var(--tt-border-strong)]'
+                  }`}
+                >
+                  {sub.completed && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
+                </button>
+                <span
+                  className={`flex-1 text-[13px] ${
+                    sub.completed ? 'line-through text-[var(--tt-text-muted)]' : ''
+                  }`}
+                >
+                  {sub.title}
+                </span>
+                <button
+                  onClick={() =>
+                    void updateTask(task, {
+                      subtasks: task.subtasks.filter((s) => s.id !== sub.id),
+                    })
+                  }
+                  className="text-[var(--tt-text-muted)] hover:text-red-500 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={handleAddSubtask} className="flex items-center gap-2">
+            <Plus className="w-3.5 h-3.5 text-[#4772FA]" />
+            <input
+              value={newSubtask}
+              onChange={(e) => setNewSubtask(e.target.value)}
+              placeholder="Add subtask..."
+              className="flex-1 text-xs py-1.5 bg-transparent border-b border-[var(--tt-border)] focus:outline-none focus:border-[#4772FA]"
+            />
+          </form>
+        </div>
+
+        {/* Tags */}
+        <div>
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--tt-text-muted)] block mb-2">
+            Tags
+          </span>
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {task.tags.map((tg) => (
+              <span
+                key={tg}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-[#4772FA]/12 text-[#4772FA]"
+              >
+                #{tg}
+                <button
+                  onClick={() =>
+                    void updateTask(task, { tags: task.tags.filter((x) => x !== tg) })
+                  }
+                  className="hover:text-red-500 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <form onSubmit={handleAddTag} className="flex items-center gap-1.5">
+            <Hash className="w-3.5 h-3.5 text-[var(--tt-text-muted)]" />
+            <input
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              list="tiktik-tag-suggestions"
+              placeholder="Add tag..."
+              className="flex-1 text-xs py-1 bg-transparent border-b border-[var(--tt-border)] focus:outline-none focus:border-[#4772FA]"
+            />
+            <datalist id="tiktik-tag-suggestions">
+              {tags.map((t) => (
+                <option key={t.id} value={t.name} />
+              ))}
+            </datalist>
+          </form>
+        </div>
+      </div>
+
+      {/* Footer Metadata */}
+      <div className="px-4 py-2.5 border-t border-[var(--tt-border)] text-[11px] text-[var(--tt-text-muted)] flex items-center justify-between">
+        <span className="inline-flex items-center gap-1">
+          <Folder className="w-3 h-3" />
+          Created {new Date(task.createdAt).toLocaleDateString()}
+        </span>
+        <span>Updated {new Date(task.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+      </div>
+    </motion.aside>
+  );
+};
