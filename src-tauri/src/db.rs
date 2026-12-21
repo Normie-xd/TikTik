@@ -241,10 +241,21 @@ impl Database {
             ",
         )?;
 
+        // Add server-assigned synced_at column to each table so offline edits pushed late
+        // are still pulled by clients whose lastSyncAt is newer than the client's offline updated_at.
+        for tbl in ["lists", "tags", "tasks", "habits", "habit_logs", "focus_sessions"] {
+            let alter = format!("ALTER TABLE {} ADD COLUMN synced_at INTEGER NOT NULL DEFAULT 0", tbl);
+            let _ = conn.execute(&alter, []);
+            let backfill = format!("UPDATE {} SET synced_at = updated_at WHERE synced_at = 0", tbl);
+            let _ = conn.execute(&backfill, []);
+            let idx = format!("CREATE INDEX IF NOT EXISTS idx_{}_synced ON {}(synced_at)", tbl, tbl);
+            let _ = conn.execute(&idx, []);
+        }
+
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
-            "INSERT OR IGNORE INTO lists (id, name, color, icon, sort_order, is_archived, updated_at, deleted_at)
-             VALUES ('inbox', 'Inbox', '#4772FA', 'inbox', 0, 0, ?1, NULL)",
+            "INSERT OR IGNORE INTO lists (id, name, color, icon, sort_order, is_archived, updated_at, deleted_at, synced_at)
+             VALUES ('inbox', 'Inbox', '#4772FA', 'inbox', 0, 0, ?1, NULL, ?1)",
             params![now],
         )?;
 
@@ -256,6 +267,7 @@ impl Database {
     pub fn apply_and_pull(&self, since: i64, incoming: SyncPayload) -> Result<(i64, SyncPayload)> {
         let mut conn = self.conn.lock().unwrap();
         let tx = conn.transaction()?;
+        let server_now = chrono::Utc::now().timestamp_millis();
 
         for item in incoming.lists {
             let existing: Option<i64> = tx
@@ -263,12 +275,13 @@ impl Database {
                 .ok();
             if existing.map_or(true, |ts| item.updated_at >= ts) {
                 tx.execute(
-                    "INSERT INTO lists (id, name, color, icon, sort_order, is_archived, updated_at, deleted_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                    "INSERT INTO lists (id, name, color, icon, sort_order, is_archived, updated_at, deleted_at, synced_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
                      ON CONFLICT(id) DO UPDATE SET
                         name=excluded.name, color=excluded.color, icon=excluded.icon,
                         sort_order=excluded.sort_order, is_archived=excluded.is_archived,
-                        updated_at=excluded.updated_at, deleted_at=excluded.deleted_at",
+                        updated_at=excluded.updated_at, deleted_at=excluded.deleted_at,
+                        synced_at=excluded.synced_at",
                     params![
                         item.id,
                         item.name,
@@ -277,7 +290,8 @@ impl Database {
                         item.sort_order,
                         item.is_archived as i64,
                         item.updated_at,
-                        item.deleted_at
+                        item.deleted_at,
+                        server_now
                     ],
                 )?;
             }
@@ -289,12 +303,13 @@ impl Database {
                 .ok();
             if existing.map_or(true, |ts| item.updated_at >= ts) {
                 tx.execute(
-                    "INSERT INTO tags (id, name, color, updated_at, deleted_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5)
+                    "INSERT INTO tags (id, name, color, updated_at, deleted_at, synced_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6)
                      ON CONFLICT(id) DO UPDATE SET
                         name=excluded.name, color=excluded.color,
-                        updated_at=excluded.updated_at, deleted_at=excluded.deleted_at",
-                    params![item.id, item.name, item.color, item.updated_at, item.deleted_at],
+                        updated_at=excluded.updated_at, deleted_at=excluded.deleted_at,
+                        synced_at=excluded.synced_at",
+                    params![item.id, item.name, item.color, item.updated_at, item.deleted_at, server_now],
                 )?;
             }
         }
@@ -309,8 +324,8 @@ impl Database {
                 tx.execute(
                     "INSERT INTO tasks (id, list_id, title, notes, status, priority, due_date, due_time,
                         reminder_at, repeat_rule, is_all_day, sort_order, completed_at, focus_minutes,
-                        tags_json, subtasks_json, created_at, updated_at, deleted_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)
+                        tags_json, subtasks_json, created_at, updated_at, deleted_at, synced_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
                      ON CONFLICT(id) DO UPDATE SET
                         list_id=excluded.list_id, title=excluded.title, notes=excluded.notes,
                         status=excluded.status, priority=excluded.priority, due_date=excluded.due_date,
@@ -319,7 +334,7 @@ impl Database {
                         sort_order=excluded.sort_order, completed_at=excluded.completed_at,
                         focus_minutes=excluded.focus_minutes, tags_json=excluded.tags_json,
                         subtasks_json=excluded.subtasks_json, updated_at=excluded.updated_at,
-                        deleted_at=excluded.deleted_at",
+                        deleted_at=excluded.deleted_at, synced_at=excluded.synced_at",
                     params![
                         item.id,
                         item.list_id,
@@ -339,7 +354,8 @@ impl Database {
                         subtasks_json,
                         item.created_at,
                         item.updated_at,
-                        item.deleted_at
+                        item.deleted_at,
+                        server_now
                     ],
                 )?;
             }
@@ -353,14 +369,14 @@ impl Database {
                 let target_days_json = serde_json::to_string(&item.target_days).unwrap_or_else(|_| "[0,1,2,3,4,5,6]".into());
                 tx.execute(
                     "INSERT INTO habits (id, name, icon, color, frequency, target_days_json, goal_count,
-                        reminder_time, archived, created_at, updated_at, deleted_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                        reminder_time, archived, created_at, updated_at, deleted_at, synced_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
                      ON CONFLICT(id) DO UPDATE SET
                         name=excluded.name, icon=excluded.icon, color=excluded.color,
                         frequency=excluded.frequency, target_days_json=excluded.target_days_json,
                         goal_count=excluded.goal_count, reminder_time=excluded.reminder_time,
                         archived=excluded.archived, updated_at=excluded.updated_at,
-                        deleted_at=excluded.deleted_at",
+                        deleted_at=excluded.deleted_at, synced_at=excluded.synced_at",
                     params![
                         item.id,
                         item.name,
@@ -373,7 +389,8 @@ impl Database {
                         item.archived as i64,
                         item.created_at,
                         item.updated_at,
-                        item.deleted_at
+                        item.deleted_at,
+                        server_now
                     ],
                 )?;
             }
@@ -385,12 +402,13 @@ impl Database {
                 .ok();
             if existing.map_or(true, |ts| item.updated_at >= ts) {
                 tx.execute(
-                    "INSERT INTO habit_logs (id, habit_id, date, count, completed, note, updated_at, deleted_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                    "INSERT INTO habit_logs (id, habit_id, date, count, completed, note, updated_at, deleted_at, synced_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
                      ON CONFLICT(id) DO UPDATE SET
                         habit_id=excluded.habit_id, date=excluded.date, count=excluded.count,
                         completed=excluded.completed, note=excluded.note,
-                        updated_at=excluded.updated_at, deleted_at=excluded.deleted_at",
+                        updated_at=excluded.updated_at, deleted_at=excluded.deleted_at,
+                        synced_at=excluded.synced_at",
                     params![
                         item.id,
                         item.habit_id,
@@ -399,7 +417,8 @@ impl Database {
                         item.completed as i64,
                         item.note,
                         item.updated_at,
-                        item.deleted_at
+                        item.deleted_at,
+                        server_now
                     ],
                 )?;
             }
@@ -412,13 +431,13 @@ impl Database {
             if existing.map_or(true, |ts| item.updated_at >= ts) {
                 tx.execute(
                     "INSERT INTO focus_sessions (id, task_id, task_title, mode, duration_minutes,
-                        started_at, ended_at, updated_at, deleted_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                        started_at, ended_at, updated_at, deleted_at, synced_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
                      ON CONFLICT(id) DO UPDATE SET
                         task_id=excluded.task_id, task_title=excluded.task_title, mode=excluded.mode,
                         duration_minutes=excluded.duration_minutes, started_at=excluded.started_at,
                         ended_at=excluded.ended_at, updated_at=excluded.updated_at,
-                        deleted_at=excluded.deleted_at",
+                        deleted_at=excluded.deleted_at, synced_at=excluded.synced_at",
                     params![
                         item.id,
                         item.task_id,
@@ -428,7 +447,8 @@ impl Database {
                         item.started_at,
                         item.ended_at,
                         item.updated_at,
-                        item.deleted_at
+                        item.deleted_at,
+                        server_now
                     ],
                 )?;
             }
@@ -445,7 +465,7 @@ impl Database {
         let mut lists = Vec::new();
         {
             let mut stmt = conn.prepare(
-                "SELECT id, name, color, icon, sort_order, is_archived, updated_at, deleted_at FROM lists WHERE updated_at > ?1",
+                "SELECT id, name, color, icon, sort_order, is_archived, updated_at, deleted_at FROM lists WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
                 Ok(TaskList {
@@ -467,7 +487,7 @@ impl Database {
         let mut tags = Vec::new();
         {
             let mut stmt = conn.prepare(
-                "SELECT id, name, color, updated_at, deleted_at FROM tags WHERE updated_at > ?1",
+                "SELECT id, name, color, updated_at, deleted_at FROM tags WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
                 Ok(Tag {
@@ -488,7 +508,7 @@ impl Database {
             let mut stmt = conn.prepare(
                 "SELECT id, list_id, title, notes, status, priority, due_date, due_time, reminder_at,
                  repeat_rule, is_all_day, sort_order, completed_at, focus_minutes, tags_json, subtasks_json,
-                 created_at, updated_at, deleted_at FROM tasks WHERE updated_at > ?1",
+                 created_at, updated_at, deleted_at FROM tasks WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
                 let tags_json: String = r.get(14)?;
@@ -524,7 +544,7 @@ impl Database {
         {
             let mut stmt = conn.prepare(
                 "SELECT id, name, icon, color, frequency, target_days_json, goal_count, reminder_time,
-                 archived, created_at, updated_at, deleted_at FROM habits WHERE updated_at > ?1",
+                 archived, created_at, updated_at, deleted_at FROM habits WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
                 let days_json: String = r.get(5)?;
@@ -551,7 +571,7 @@ impl Database {
         let mut habit_logs = Vec::new();
         {
             let mut stmt = conn.prepare(
-                "SELECT id, habit_id, date, count, completed, note, updated_at, deleted_at FROM habit_logs WHERE updated_at > ?1",
+                "SELECT id, habit_id, date, count, completed, note, updated_at, deleted_at FROM habit_logs WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
                 Ok(HabitLog {
@@ -574,7 +594,7 @@ impl Database {
         {
             let mut stmt = conn.prepare(
                 "SELECT id, task_id, task_title, mode, duration_minutes, started_at, ended_at, updated_at, deleted_at
-                 FROM focus_sessions WHERE updated_at > ?1",
+                 FROM focus_sessions WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
                 Ok(FocusSession {

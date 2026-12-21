@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --tt-accent: #4772fa;
   --tt-accent-hover: #365ee6;
   --tt-accent-soft: rgba(71, 114, 250, 0.12);
@@ -27,6 +28,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --tt-bg-rail: #121316;
   --tt-bg-sidebar: #18191e;
   --tt-bg-main: #1d1f25;

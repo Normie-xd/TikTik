@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Calendar,
   Check,
+  ChevronDown,
   Clock,
   Flag,
   Folder,
@@ -12,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   addSubtask,
   softDeleteTask,
@@ -39,6 +40,15 @@ export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
 }) => {
   const [newSubtask, setNewSubtask] = useState('');
   const [newTag, setNewTag] = useState('');
+  const [prioOpen, setPrioOpen] = useState(false);
+
+  const PRIORITY_OPTIONS: { value: Priority; label: string; color: string }[] = [
+    { value: 5, label: 'High Priority', color: '#E05252' },
+    { value: 3, label: 'Medium Priority', color: '#F5A623' },
+    { value: 1, label: 'Low Priority', color: '#4772FA' },
+    { value: 0, label: 'No Priority', color: 'var(--tt-text-muted)' },
+  ];
+  const currentPrio = PRIORITY_OPTIONS.find((p) => p.value === task.priority) || PRIORITY_OPTIONS[3];
 
   const isCompleted = task.status === 1;
   const doneSubs = task.subtasks.filter((s) => s.completed).length;
@@ -160,18 +170,49 @@ export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
             />
           </label>
 
-          <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
-            <Flag className="w-3.5 h-3.5 shrink-0" style={{ color: priorityColor(task.priority) }} />
-            <select
-              value={task.priority}
-              onChange={(e) => void updateTask(task, { priority: Number(e.target.value) as Priority })}
-              className="w-full bg-transparent focus:outline-none cursor-pointer"
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setPrioOpen((o) => !o)}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] text-[var(--tt-text)] hover:border-[#4772FA]/50 cursor-pointer"
             >
-              <option value={0}>No Priority</option>
-              <option value={1}>Low Priority</option>
-              <option value={3}>Medium Priority</option>
-              <option value={5}>High Priority</option>
-            </select>
+              <span className="flex items-center gap-2 truncate">
+                <Flag className="w-3.5 h-3.5 shrink-0" style={{ color: currentPrio.color }} />
+                <span className="truncate">{currentPrio.label}</span>
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--tt-text-muted)] shrink-0" />
+            </button>
+            <AnimatePresence>
+              {prioOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.12 }}
+                  className="absolute left-0 right-0 top-full mt-1 z-50 rounded-xl bg-[var(--tt-bg-main)] border border-[var(--tt-border-strong)] shadow-lg py-1"
+                >
+                  {PRIORITY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        void updateTask(task, { priority: opt.value });
+                        setPrioOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-1.5 text-left hover:bg-[var(--tt-bg-hover)] cursor-pointer ${
+                        task.priority === opt.value ? 'bg-[var(--tt-bg-active)] font-medium' : ''
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 text-[var(--tt-text)]">
+                        <Flag className="w-3.5 h-3.5" style={{ color: opt.color }} />
+                        {opt.label}
+                      </span>
+                      {task.priority === opt.value && <Check className="w-3.5 h-3.5 text-[#4772FA]" />}
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
           <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
@@ -179,7 +220,7 @@ export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
             <select
               value={task.repeatRule || ''}
               onChange={(e) => void updateTask(task, { repeatRule: e.target.value || null })}
-              className="w-full bg-transparent focus:outline-none cursor-pointer"
+              className="w-full bg-[var(--tt-bg-card)] text-[var(--tt-text)] focus:outline-none cursor-pointer"
             >
               <option value="">No Repeat</option>
               <option value="daily">Daily</option>
