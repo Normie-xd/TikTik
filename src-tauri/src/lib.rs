@@ -12,6 +12,21 @@ use tauri::{
 
 pub const SERVER_PORT: u16 = 4772;
 
+#[cfg(target_os = "windows")]
+fn kill_other_tiktik_instances() {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let pid = std::process::id();
+    let filter = format!("PID ne {}", pid);
+    let _ = std::process::Command::new("taskkill")
+        .args(["/F", "/FI", &filter, "/IM", "tiktik.exe"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+}
+
+#[cfg(not(target_os = "windows"))]
+fn kill_other_tiktik_instances() {}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
@@ -37,6 +52,8 @@ fn get_server_info() -> ServerInfo {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    kill_other_tiktik_instances();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![get_server_info])
@@ -101,7 +118,9 @@ pub fn run() {
                         }
                     }
                     "quit" => {
+                        kill_other_tiktik_instances();
                         app.exit(0);
+                        std::process::exit(0);
                     }
                     _ => {}
                 })
@@ -110,10 +129,10 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Minimize to tray instead of killing the sync server
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let _ = window.hide();
-                api.prevent_close();
+            if let WindowEvent::CloseRequested { .. } = event {
+                kill_other_tiktik_instances();
+                window.app_handle().exit(0);
+                std::process::exit(0);
             }
         })
         .run(tauri::generate_context!())
