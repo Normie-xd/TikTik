@@ -24,7 +24,7 @@ import {
 } from '../hooks/useAppData';
 import type { SyncState } from '../sync/syncEngine';
 import type { Priority, Task, TaskList } from '../types/models';
-import { addDays, toDateKey } from '../utils/dates';
+import { addDays, getRepeatOccurrences, toDateKey } from '../utils/dates';
 import { parseQuickAdd } from '../utils/taskParser';
 import type { SelectedFilter } from './Sidebar';
 import { TaskRow } from './TaskRow';
@@ -150,8 +150,16 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
 
     for (const t of filteredTasks) {
       if (!t.dueDate) noDateItems.push(t);
-      else if (t.dueDate < today) overdue.push(t);
-      else if (t.dueDate === today) todayItems.push(t);
+      else if (t.dueDate < today) {
+        overdue.push(t);
+        // If an overdue task repeats and has an occurrence landing on Today, also show Today's occurrence
+        if (t.status === 0 && t.repeatRule) {
+          const occs = getRepeatOccurrences(t.dueDate, t.repeatRule, 14);
+          if (occs.includes(today)) {
+            todayItems.push({ ...t, dueDate: today });
+          }
+        }
+      } else if (t.dueDate === today) todayItems.push(t);
       else if (t.dueDate === tomorrow) tomorrowItems.push(t);
       else laterItems.push(t);
     }
@@ -501,7 +509,7 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
                             </div>
                           ) : (
                             <TaskRow
-                              key={task.id}
+                              key={`${section.id}-${task.id}`}
                               task={task}
                               list={listMap.get(task.listId)}
                               selected={task.id === selectedTaskId}
