@@ -21,6 +21,7 @@ import {
   updateTask,
 } from '../hooks/useAppData';
 import type { Priority, Tag, Task, TaskList } from '../types/models';
+import { getNextWeekdayDate } from '../utils/dates';
 import { priorityColor } from './TaskRow';
 
 interface TaskDetailPaneProps {
@@ -245,13 +246,32 @@ export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
             <Repeat className="w-3.5 h-3.5 text-purple-500 shrink-0" />
             <select
               value={task.repeatRule || ''}
-              onChange={(e) => void updateTask(task, { repeatRule: e.target.value || null })}
+              onChange={(e) => {
+                const rule = e.target.value || null;
+                if (rule && rule.startsWith('every-')) {
+                  const targetDay = parseInt(rule.slice(6), 10);
+                  const nextDate = getNextWeekdayDate(targetDay);
+                  void updateTask(task, { repeatRule: rule, dueDate: nextDate });
+                } else {
+                  void updateTask(task, {
+                    repeatRule: rule,
+                    dueDate: rule && !task.dueDate ? getNextWeekdayDate(new Date().getDay()) : task.dueDate,
+                  });
+                }
+              }}
               className="w-full bg-[var(--tt-bg-card)] text-[var(--tt-text)] focus:outline-none cursor-pointer"
             >
               <option value="">No Repeat</option>
               <option value="daily">Daily</option>
               <option value="weekdays">Weekdays</option>
               <option value="weekly">Weekly</option>
+              <option value="every-1">Every Monday</option>
+              <option value="every-2">Every Tuesday</option>
+              <option value="every-3">Every Wednesday</option>
+              <option value="every-4">Every Thursday</option>
+              <option value="every-5">Every Friday</option>
+              <option value="every-6">Every Saturday</option>
+              <option value="every-0">Every Sunday</option>
               <option value="monthly">Monthly</option>
               <option value="yearly">Yearly</option>
             </select>

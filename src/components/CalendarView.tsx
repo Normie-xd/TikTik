@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { createTask, toggleTaskComplete } from '../hooks/useAppData';
 import type { Task } from '../types/models';
-import { addDays, toDateKey } from '../utils/dates';
+import { addDays, getRepeatOccurrences, toDateKey } from '../utils/dates';
 import { priorityColor } from './TaskRow';
 
 interface CalendarViewProps {
@@ -53,11 +53,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ tasks, onSelectTask 
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, Task[]>();
+    const addToDate = (dateKey: string, task: Task) => {
+      const arr = map.get(dateKey) || [];
+      if (!arr.some((x) => x.id === task.id)) {
+        arr.push(task);
+        map.set(dateKey, arr);
+      }
+    };
+
     for (const t of tasks) {
       if (t.deletedAt || !t.dueDate) continue;
-      const arr = map.get(t.dueDate) || [];
-      arr.push(t);
-      map.set(t.dueDate, arr);
+      if (t.status === 0 && t.repeatRule) {
+        const occurrences = getRepeatOccurrences(t.dueDate, t.repeatRule, 7);
+        for (const occ of occurrences) {
+          addToDate(occ, t);
+        }
+      } else {
+        addToDate(t.dueDate, t);
+      }
     }
     for (const [, arr] of map) {
       arr.sort((a, b) => {

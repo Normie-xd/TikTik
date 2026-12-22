@@ -33,8 +33,43 @@ export function nextRepeatDate(dateStr: string, rule: string): string {
     case 'yearly':
       dt.setFullYear(dt.getFullYear() + 1);
       break;
-    default:
+    default: {
+      if (rule.startsWith('every-')) {
+        const targetDay = parseInt(rule.slice(6), 10);
+        if (!Number.isNaN(targetDay) && targetDay >= 0 && targetDay <= 6) {
+          do {
+            dt.setDate(dt.getDate() + 1);
+          } while (dt.getDay() !== targetDay);
+          break;
+        }
+      }
       dt.setDate(dt.getDate() + 1);
+    }
+  }
+  return toDateKey(dt);
+}
+
+/**
+ * Returns the initial dueDate plus the next `futureCount` repeat occurrences (e.g. 7).
+ */
+export function getRepeatOccurrences(
+  dueDate: string,
+  rule: string,
+  futureCount = 7
+): string[] {
+  const dates: string[] = [dueDate];
+  let cursor = dueDate;
+  for (let i = 0; i < futureCount; i++) {
+    cursor = nextRepeatDate(cursor, rule);
+    dates.push(cursor);
+  }
+  return dates;
+}
+
+export function getNextWeekdayDate(targetDay: number, from: Date = new Date()): string {
+  const dt = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  while (dt.getDay() !== targetDay) {
+    dt.setDate(dt.getDate() + 1);
   }
   return toDateKey(dt);
 }
