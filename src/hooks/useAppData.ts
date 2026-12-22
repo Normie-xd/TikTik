@@ -53,6 +53,8 @@ export function useAppData() {
 export async function createTask(input: {
   title: string;
   listId?: string;
+  startDate?: string | null;
+  startTime?: string | null;
   dueDate?: string | null;
   dueTime?: string | null;
   priority?: Priority;
@@ -68,11 +70,13 @@ export async function createTask(input: {
     notes: input.notes || '',
     status: 0,
     priority: input.priority ?? 0,
+    startDate: input.startDate ?? null,
+    startTime: input.startTime ?? null,
     dueDate: input.dueDate ?? null,
     dueTime: input.dueTime ?? null,
     reminderAt: null,
     repeatRule: input.repeatRule ?? null,
-    isAllDay: !input.dueTime,
+    isAllDay: !input.dueTime && !input.startTime,
     sortOrder: now,
     completedAt: null,
     focusMinutes: 0,

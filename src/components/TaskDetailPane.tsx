@@ -146,29 +146,55 @@ export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
           placeholder="Task title"
         />
 
-        {/* Properties Grid */}
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <label className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
-            <Calendar className="w-3.5 h-3.5 text-[#4772FA] shrink-0" />
-            <input
-              type="date"
-              value={task.dueDate || ''}
-              onChange={(e) => void updateTask(task, { dueDate: e.target.value || null })}
-              className="w-full bg-transparent focus:outline-none"
-            />
-          </label>
+        {/* Time Frame (Starts → Finishes) & Properties */}
+        <div className="space-y-2 text-xs">
+          <div className="p-2.5 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] space-y-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <span className="text-[11px] font-medium text-[var(--tt-text-muted)] w-11 shrink-0">Starts</span>
+              <input
+                type="date"
+                value={task.startDate || ''}
+                onChange={(e) => void updateTask(task, { startDate: e.target.value || null })}
+                className="flex-1 min-w-0 bg-transparent focus:outline-none"
+              />
+              <input
+                type="time"
+                value={task.startTime || ''}
+                onChange={(e) =>
+                  void updateTask(task, {
+                    startTime: e.target.value || null,
+                    isAllDay: !e.target.value && !task.dueTime,
+                  })
+                }
+                className="w-24 bg-transparent focus:outline-none"
+              />
+            </div>
 
-          <label className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)]">
-            <Clock className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <input
-              type="time"
-              value={task.dueTime || ''}
-              onChange={(e) =>
-                void updateTask(task, { dueTime: e.target.value || null, isAllDay: !e.target.value })
-              }
-              className="w-full bg-transparent focus:outline-none"
-            />
-          </label>
+            <div className="flex items-center gap-2 pt-1.5 border-t border-[var(--tt-border)]">
+              <Clock className="w-3.5 h-3.5 text-[#4772FA] shrink-0" />
+              <span className="text-[11px] font-medium text-[var(--tt-text-muted)] w-11 shrink-0">Finishes</span>
+              <input
+                type="date"
+                value={task.dueDate || ''}
+                onChange={(e) => void updateTask(task, { dueDate: e.target.value || null })}
+                className="flex-1 min-w-0 bg-transparent focus:outline-none"
+              />
+              <input
+                type="time"
+                value={task.dueTime || ''}
+                onChange={(e) =>
+                  void updateTask(task, {
+                    dueTime: e.target.value || null,
+                    isAllDay: !e.target.value && !task.startTime,
+                  })
+                }
+                className="w-24 bg-transparent focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
 
           <div className="relative">
             <button
@@ -229,6 +255,7 @@ export const TaskDetailPane: React.FC<TaskDetailPaneProps> = ({
               <option value="monthly">Monthly</option>
               <option value="yearly">Yearly</option>
             </select>
+          </div>
           </div>
         </div>
 

@@ -3,7 +3,7 @@ import { Check, FileText, ListChecks, Repeat, Timer, Trash2 } from 'lucide-react
 import { motion } from 'framer-motion';
 import { softDeleteTask, toggleTaskComplete } from '../hooks/useAppData';
 import type { Task, TaskList } from '../types/models';
-import { formatDueLabel } from '../utils/dates';
+import { formatTimeFrameLabel } from '../utils/dates';
 
 interface TaskRowProps {
   task: Task;
@@ -34,7 +34,12 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   onStartFocus,
 }) => {
   const isCompleted = task.status === 1;
-  const { label: dueLabel, isOverdue, isToday } = formatDueLabel(task.dueDate, task.dueTime);
+  const { label: dueLabel, isOverdue, isToday } = formatTimeFrameLabel(
+    task.startDate,
+    task.startTime,
+    task.dueDate,
+    task.dueTime
+  );
   const doneSubs = task.subtasks.filter((s) => s.completed).length;
   const borderCol = priorityColor(task.priority);
 

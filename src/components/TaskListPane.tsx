@@ -4,6 +4,7 @@ import {
   Calendar,
   ChevronDown,
   ChevronRight,
+  Clock,
   Cloud,
   CloudOff,
   Columns3,
@@ -61,6 +62,10 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
   const [quickTitle, setQuickTitle] = useState('');
   const [quickPriority, setQuickPriority] = useState<Priority>(0);
   const [quickDate, setQuickDate] = useState<string | null>(null);
+  const [quickStartDate, setQuickStartDate] = useState<string>('');
+  const [quickStartTime, setQuickStartTime] = useState<string>('');
+  const [quickEndTime, setQuickEndTime] = useState<string>('');
+  const [showTimeFrame, setShowTimeFrame] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>('default');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -179,8 +184,10 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
     const created = await createTask({
       title: parsed.title || quickTitle.trim(),
       listId: targetListId,
+      startDate: quickStartDate || null,
+      startTime: quickStartTime || null,
       dueDate: defaultDue,
-      dueTime: parsed.dueTime,
+      dueTime: quickEndTime || parsed.dueTime,
       priority: parsed.priority || quickPriority,
       tags,
     });
@@ -188,6 +195,10 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
     setQuickTitle('');
     setQuickPriority(0);
     setQuickDate(null);
+    setQuickStartDate('');
+    setQuickStartTime('');
+    setQuickEndTime('');
+    setShowTimeFrame(false);
     onSelectTask(created);
   };
 
@@ -325,6 +336,18 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
               </label>
               <button
                 type="button"
+                onClick={() => setShowTimeFrame((v) => !v)}
+                title="Allocate Time Frame (Start → Finish)"
+                className={`p-1 rounded hover:bg-[var(--tt-bg-hover)] cursor-pointer ${
+                  showTimeFrame || quickStartDate || quickStartTime || quickEndTime
+                    ? 'text-[#4772FA]'
+                    : 'text-[var(--tt-text-muted)]'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   const next: Record<number, Priority> = { 0: 5, 5: 3, 3: 1, 1: 0 };
                   setQuickPriority(next[quickPriority]);
@@ -348,6 +371,41 @@ export const TaskListPane: React.FC<TaskListPaneProps> = ({
               </button>
             </div>
           </div>
+
+          {showTimeFrame && (
+            <div className="mt-2 p-2.5 rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[11px] font-medium text-[var(--tt-text-muted)] w-11 shrink-0">Start:</span>
+                <input
+                  type="date"
+                  value={quickStartDate}
+                  onChange={(e) => setQuickStartDate(e.target.value)}
+                  className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[var(--tt-bg-main)] border border-[var(--tt-border)] focus:outline-none"
+                />
+                <input
+                  type="time"
+                  value={quickStartTime}
+                  onChange={(e) => setQuickStartTime(e.target.value)}
+                  className="w-24 px-2 py-1 rounded-lg bg-[var(--tt-bg-main)] border border-[var(--tt-border)] focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[11px] font-medium text-[var(--tt-text-muted)] w-11 shrink-0">Finish:</span>
+                <input
+                  type="date"
+                  value={quickDate || ''}
+                  onChange={(e) => setQuickDate(e.target.value || null)}
+                  className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-[var(--tt-bg-main)] border border-[var(--tt-border)] focus:outline-none"
+                />
+                <input
+                  type="time"
+                  value={quickEndTime}
+                  onChange={(e) => setQuickEndTime(e.target.value)}
+                  className="w-24 px-2 py-1 rounded-lg bg-[var(--tt-bg-main)] border border-[var(--tt-border)] focus:outline-none"
+                />
+              </div>
+            </div>
+          )}
         </form>
       )}
 

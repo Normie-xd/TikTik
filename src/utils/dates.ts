@@ -66,3 +66,37 @@ export function formatDueLabel(dueDate: string | null, dueTime: string | null): 
   const isOverdue = dueDate < today;
   return { label, isOverdue, isToday: dueDate === today };
 }
+
+export function formatTimeFrameLabel(
+  startDate: string | null | undefined,
+  startTime: string | null | undefined,
+  dueDate: string | null,
+  dueTime: string | null
+): {
+  label: string;
+  isOverdue: boolean;
+  isToday: boolean;
+} {
+  const end = formatDueLabel(dueDate, dueTime);
+  if (!startDate && !startTime) return end;
+
+  const start = formatDueLabel(startDate || dueDate, startTime || null);
+  if (!dueDate && !dueTime) {
+    return { label: `Starts ${start.label}`, isOverdue: false, isToday: start.isToday };
+  }
+
+  if ((startDate || dueDate) === dueDate && startTime && dueTime) {
+    const baseDay = formatDueLabel(dueDate, null);
+    return {
+      label: `${baseDay.label} ${startTime}–${dueTime}`,
+      isOverdue: end.isOverdue,
+      isToday: end.isToday,
+    };
+  }
+
+  return {
+    label: `${start.label} → ${end.label}`,
+    isOverdue: end.isOverdue,
+    isToday: end.isToday || start.isToday,
+  };
+}

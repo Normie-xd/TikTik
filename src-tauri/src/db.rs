@@ -46,6 +46,10 @@ pub struct Task {
     pub status: i64,
     /// 0 = none, 1 = low, 3 = medium, 5 = high (TickTick convention)
     pub priority: i64,
+    #[serde(default)]
+    pub start_date: Option<String>,
+    #[serde(default)]
+    pub start_time: Option<String>,
     pub due_date: Option<String>,
     pub due_time: Option<String>,
     pub reminder_at: Option<i64>,
@@ -252,6 +256,10 @@ impl Database {
             let _ = conn.execute(&idx, []);
         }
 
+        // Add start_date / start_time columns for task time-frame allocation
+        let _ = conn.execute("ALTER TABLE tasks ADD COLUMN start_date TEXT", []);
+        let _ = conn.execute("ALTER TABLE tasks ADD COLUMN start_time TEXT", []);
+
         let now = chrono::Utc::now().timestamp_millis();
         conn.execute(
             "INSERT OR IGNORE INTO lists (id, name, color, icon, sort_order, is_archived, updated_at, deleted_at, synced_at)
@@ -322,14 +330,15 @@ impl Database {
                 let tags_json = serde_json::to_string(&item.tags).unwrap_or_else(|_| "[]".into());
                 let subtasks_json = serde_json::to_string(&item.subtasks).unwrap_or_else(|_| "[]".into());
                 tx.execute(
-                    "INSERT INTO tasks (id, list_id, title, notes, status, priority, due_date, due_time,
+                    "INSERT INTO tasks (id, list_id, title, notes, status, priority, start_date, start_time, due_date, due_time,
                         reminder_at, repeat_rule, is_all_day, sort_order, completed_at, focus_minutes,
                         tags_json, subtasks_json, created_at, updated_at, deleted_at, synced_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)
                      ON CONFLICT(id) DO UPDATE SET
                         list_id=excluded.list_id, title=excluded.title, notes=excluded.notes,
-                        status=excluded.status, priority=excluded.priority, due_date=excluded.due_date,
-                        due_time=excluded.due_time, reminder_at=excluded.reminder_at,
+                        status=excluded.status, priority=excluded.priority,
+                        start_date=excluded.start_date, start_time=excluded.start_time,
+                        due_date=excluded.due_date, due_time=excluded.due_time, reminder_at=excluded.reminder_at,
                         repeat_rule=excluded.repeat_rule, is_all_day=excluded.is_all_day,
                         sort_order=excluded.sort_order, completed_at=excluded.completed_at,
                         focus_minutes=excluded.focus_minutes, tags_json=excluded.tags_json,
@@ -342,6 +351,8 @@ impl Database {
                         item.notes,
                         item.status,
                         item.priority,
+                        item.start_date,
+                        item.start_time,
                         item.due_date,
                         item.due_time,
                         item.reminder_at,
@@ -506,13 +517,13 @@ impl Database {
         let mut tasks = Vec::new();
         {
             let mut stmt = conn.prepare(
-                "SELECT id, list_id, title, notes, status, priority, due_date, due_time, reminder_at,
+                "SELECT id, list_id, title, notes, status, priority, start_date, start_time, due_date, due_time, reminder_at,
                  repeat_rule, is_all_day, sort_order, completed_at, focus_minutes, tags_json, subtasks_json,
                  created_at, updated_at, deleted_at FROM tasks WHERE synced_at > ?1",
             )?;
             let rows = stmt.query_map(params![since], |r| {
-                let tags_json: String = r.get(14)?;
-                let subtasks_json: String = r.get(15)?;
+                let tags_json: String = r.get(16)?;
+                let subtasks_json: String = r.get(17)?;
                 Ok(Task {
                     id: r.get(0)?,
                     list_id: r.get(1)?,
@@ -520,19 +531,21 @@ impl Database {
                     notes: r.get(3)?,
                     status: r.get(4)?,
                     priority: r.get(5)?,
-                    due_date: r.get(6)?,
-                    due_time: r.get(7)?,
-                    reminder_at: r.get(8)?,
-                    repeat_rule: r.get(9)?,
-                    is_all_day: r.get::<_, i64>(10)? != 0,
-                    sort_order: r.get(11)?,
-                    completed_at: r.get(12)?,
-                    focus_minutes: r.get(13)?,
+                    start_date: r.get(6)?,
+                    start_time: r.get(7)?,
+                    due_date: r.get(8)?,
+                    due_time: r.get(9)?,
+                    reminder_at: r.get(10)?,
+                    repeat_rule: r.get(11)?,
+                    is_all_day: r.get::<_, i64>(12)? != 0,
+                    sort_order: r.get(13)?,
+                    completed_at: r.get(14)?,
+                    focus_minutes: r.get(15)?,
                     tags: serde_json::from_str(&tags_json).unwrap_or_default(),
                     subtasks: serde_json::from_str(&subtasks_json).unwrap_or_default(),
-                    created_at: r.get(16)?,
-                    updated_at: r.get(17)?,
-                    deleted_at: r.get(18)?,
+                    created_at: r.get(18)?,
+                    updated_at: r.get(19)?,
+                    deleted_at: r.get(20)?,
                 })
             })?;
             for row in rows {

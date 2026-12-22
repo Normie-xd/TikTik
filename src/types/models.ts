@@ -34,6 +34,8 @@ export interface Task {
   /** 0 = active, 1 = completed */
   status: number;
   priority: Priority;
+  startDate?: string | null; // YYYY-MM-DD
+  startTime?: string | null; // HH:mm
   dueDate: string | null; // YYYY-MM-DD
   dueTime: string | null; // HH:mm
   reminderAt: number | null;

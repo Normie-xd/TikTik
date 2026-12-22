@@ -56,15 +56,15 @@ export const HabitsView: React.FC<HabitsViewProps> = ({ habits, habitLogs }) => 
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full min-w-0 bg-[var(--tt-bg-main)] p-4 md:p-6 overflow-y-auto pb-20 md:pb-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-        <div>
+    <div className="flex-1 flex flex-col h-full min-w-0 w-full max-w-full overflow-x-hidden bg-[var(--tt-bg-main)] p-4 md:p-6 overflow-y-auto pb-20 md:pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 min-w-0">
+        <div className="min-w-0">
           <h1 className="text-lg font-semibold">Habit Tracker</h1>
           <p className="text-xs text-[var(--tt-text-muted)]">Build daily consistency & streaks</p>
         </div>
 
-        <form onSubmit={handleCreate} className="flex items-center gap-2">
-          <div className="flex items-center gap-1">
+        <form onSubmit={handleCreate} className="flex flex-wrap items-center gap-2 min-w-0 w-full sm:w-auto">
+          <div className="flex items-center gap-1.5 shrink-0">
             {HABIT_COLORS.map((c) => (
               <button
                 type="button"
@@ -77,18 +77,20 @@ export const HabitsView: React.FC<HabitsViewProps> = ({ habits, habitLogs }) => 
               />
             ))}
           </div>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="New habit..."
-            className="px-3 py-1.5 text-xs rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] focus:outline-none focus:border-[#4772FA]"
-          />
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#4772FA] text-white text-xs font-medium cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add
-          </button>
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="New habit..."
+              className="flex-1 min-w-0 px-3 py-1.5 text-xs rounded-xl bg-[var(--tt-bg-card)] border border-[var(--tt-border)] focus:outline-none focus:border-[#4772FA]"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#4772FA] text-white text-xs font-medium cursor-pointer shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add
+            </button>
+          </div>
         </form>
       </div>
 
