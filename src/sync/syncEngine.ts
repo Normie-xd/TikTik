@@ -109,6 +109,12 @@ export async function syncNow(): Promise<boolean> {
   syncInFlight = true;
 
   try {
+    const schemaRow = await db.meta.get('syncSchemaVersion');
+    if (schemaRow?.value !== '2') {
+      await db.meta.put({ key: 'lastSyncAt', value: '0' });
+      await db.meta.put({ key: 'syncSchemaVersion', value: '2' });
+    }
+
     const serverUrl = await getConfiguredServerUrl();
     const lastSyncRow = await db.meta.get('lastSyncAt');
     const since = lastSyncRow ? Number(lastSyncRow.value) || 0 : 0;
