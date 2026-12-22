@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, CheckCircle2, Cloud, CloudOff, RefreshCw, Search, Server, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { isTauriEnv, setConfiguredServerUrl, syncNow, type SyncState } from '../sync/syncEngine';
+import { forceFullSync, isTauriEnv, setConfiguredServerUrl, syncNow, type SyncState } from '../sync/syncEngine';
 import type { Task } from '../types/models';
 import { requestNotificationPermission, sendLocalNotification } from '../utils/notifications';
 
@@ -160,13 +160,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </span>
                   )}
                 </div>
-                <button
-                  onClick={() => void syncNow()}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#4772FA] text-white text-xs font-medium cursor-pointer"
-                >
-                  <RefreshCw className={`w-3 h-3 ${syncState.status === 'syncing' ? 'animate-spin' : ''}`} />
-                  Sync
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => void forceFullSync()}
+                    title="Push all local data & pull everything from server"
+                    className="px-2 py-1 rounded-lg bg-[var(--tt-bg-main)] border border-[var(--tt-border)] hover:border-[#4772FA] text-[11px] font-medium cursor-pointer"
+                  >
+                    Full Sync
+                  </button>
+                  <button
+                    onClick={() => void syncNow()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#4772FA] text-white text-xs font-medium cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${syncState.status === 'syncing' ? 'animate-spin' : ''}`} />
+                    Sync
+                  </button>
+                </div>
               </div>
               {syncState.lastSyncAt > 0 && (
                 <p className="text-[11px] text-[var(--tt-text-muted)]">

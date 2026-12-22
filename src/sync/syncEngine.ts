@@ -207,6 +207,39 @@ export async function syncNow(): Promise<boolean> {
   }
 }
 
+export async function forceFullSync(): Promise<boolean> {
+  await db.transaction(
+    'rw',
+    [db.lists, db.tags, db.tasks, db.habits, db.habitLogs, db.focusSessions, db.outbox, db.meta],
+    async () => {
+      const enqueueAll = async (
+        entityType: EntityType,
+        rows: { id: string; updatedAt: number }[]
+      ) => {
+        for (const row of rows) {
+          await db.outbox.put({
+            key: `${entityType}:${row.id}`,
+            entityType,
+            entityId: row.id,
+            payload: row,
+            updatedAt: row.updatedAt,
+          });
+        }
+      };
+
+      await enqueueAll('lists', await db.lists.toArray());
+      await enqueueAll('tags', await db.tags.toArray());
+      await enqueueAll('tasks', await db.tasks.toArray());
+      await enqueueAll('habits', await db.habits.toArray());
+      await enqueueAll('habitLogs', await db.habitLogs.toArray());
+      await enqueueAll('focusSessions', await db.focusSessions.toArray());
+      await db.meta.put({ key: 'lastSyncAt', value: '0' });
+    }
+  );
+  await refreshPendingCount();
+  return syncNow();
+}
+
 export function startAutoSync() {
   void refreshPendingCount().then(() => syncNow());
 
@@ -216,13 +249,16 @@ export function startAutoSync() {
     }
   };
   const onOnline = () => void syncNow();
+  const onFocus = () => void syncNow();
 
   window.addEventListener('online', onOnline);
+  window.addEventListener('focus', onFocus);
   document.addEventListener('visibilitychange', onWake);
-  const timer = window.setInterval(() => void syncNow(), 15000);
+  const timer = window.setInterval(() => void syncNow(), 10000);
 
   return () => {
     window.removeEventListener('online', onOnline);
+    window.removeEventListener('focus', onFocus);
     document.removeEventListener('visibilitychange', onWake);
     window.clearInterval(timer);
   };
