@@ -48,12 +48,24 @@ class ErrorBoundary extends React.Component<
 }
 
 if ('serviceWorker' in navigator) {
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
-    window.location.reload();
-  });
+  const inTauri = '__TAURI_INTERNALS__' in window;
+  if (inTauri) {
+    // Never cache tauri.localhost via Service Worker; purge any previously registered SW/caches
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      regs.forEach((r) => void r.unregister());
+    });
+    if ('caches' in window) {
+      caches.keys().then((keys) => keys.forEach((k) => void caches.delete(k)));
+    }
+  } else {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+  }
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
